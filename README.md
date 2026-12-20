@@ -37,23 +37,37 @@ See the [Operator guide](docs/USER-GUIDE.md) for dashboard workflows, [Developer
 ```text
 power-forecasting/
 ├── .gitattributes             # Binary preservation for models/** SHA-256 integrity
+├── .gitignore
 ├── frontend/                  # Vite dashboard deployed on Vercel
 │   ├── public/snapshots/      # Split JSON contracts consumed on boot
-│   └── src/
+│   ├── src/
+│   ├── index.html
+│   ├── package.json
+│   └── vercel.json
 ├── backend/                   # FastAPI service deployed on Render
 │   ├── app/
 │   ├── alembic/
-│   ├── tests/
 │   ├── ingestion/
-│   └── requirements.txt
+│   ├── models/                # Optional local override directory
+│   ├── tests/
+│   ├── .env.example
+│   ├── alembic.ini
+│   ├── pyproject.toml
+│   ├── requirements.txt
+│   └── requirements-train.txt
 ├── data/
 │   ├── synthetic/
 │   └── ingestion/
 ├── docs/
+│   ├── DESIGN-SYSTEM.md
+│   ├── DEVELOPER-GUIDE.md
+│   └── USER-GUIDE.md
 ├── models/                    # Model artifacts and manifest.sha256
+├── train_models.py
 ├── train_models_fast.py
 ├── render.yaml                # Render blueprint for the API service
 └── utils/
+    ├── __init__.py
     ├── export_dashboard_snapshot.py
     └── synthetic_generator.py
 ```
