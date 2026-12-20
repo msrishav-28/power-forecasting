@@ -42,8 +42,9 @@ npm run sync:data
 
 ## Deployment
 
-Deploy this directory to Vercel.
+Deploy this directory to Vercel (`https://power-forecasting.vercel.app`).
 
+- Framework Preset: `Vite`
 - Root Directory: `frontend`
 - Build Command: `npm run build`
 - Output Directory: `dist`

@@ -1,36 +1,42 @@
 # POWERGRID ER-I Intelligence Dashboard
 
 ![React](https://img.shields.io/badge/React-20232A?style=for-the-badge&logo=react&logoColor=61DAFB)
+![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?style=for-the-badge&logo=typescript&logoColor=white)
 ![Vite](https://img.shields.io/badge/Vite-646CFF?style=for-the-badge&logo=vite&logoColor=white)
 ![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-38B2AC?style=for-the-badge&logo=tailwind-css&logoColor=white)
 ![FastAPI](https://img.shields.io/badge/FastAPI-005571?style=for-the-badge&logo=fastapi)
 ![Python](https://img.shields.io/badge/Python-3776AB?style=for-the-badge&logo=python&logoColor=white)
+![Neon](https://img.shields.io/badge/Neon-00E599?style=for-the-badge&logo=neon&logoColor=000000)
 ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-316192?style=for-the-badge&logo=postgresql&logoColor=white)
-![PyTorch](https://img.shields.io/badge/PyTorch-EE4C2C?style=for-the-badge&logo=pytorch&logoColor=white)
+![Qdrant](https://img.shields.io/badge/Qdrant-DC244C?style=for-the-badge&logo=qdrant&logoColor=white)
+![XGBoost](https://img.shields.io/badge/XGBoost-EB4034?style=for-the-badge&logo=xgboost&logoColor=white)
+![scikit-learn](https://img.shields.io/badge/scikit--learn-F7931E?style=for-the-badge&logo=scikitlearn&logoColor=white)
+![SafeTensors](https://img.shields.io/badge/SafeTensors-0F172A?style=for-the-badge&logo=huggingface&logoColor=FFD21E)
 ![Google Gemini](https://img.shields.io/badge/Google%20Gemini-4285F4?style=for-the-badge&logo=google&logoColor=white)
 ![Vercel](https://img.shields.io/badge/Vercel-000000?style=for-the-badge&logo=vercel&logoColor=white)
 ![Render](https://img.shields.io/badge/Render-46E3B7?style=for-the-badge&logo=render&logoColor=white)
 
-Full-stack internship project workspace for a zero-cost deployment target:
+POWERGRID Eastern Region-I (ER-I) transmission asset health, grid load & outage forecasting, and vegetation corridor intelligence workspace deployed on a free cloud tier:
 
-- `frontend/`: React + Vite + Tailwind dashboard for Vercel
-- `backend/`: FastAPI inference and AI service for Render
-- `data/`: raw, processed, synthetic, and ingestion-ready assets
-- `models/`: trained local artifacts reused by the backend
+- **Live Dashboard:** [power-forecasting.vercel.app](https://power-forecasting.vercel.app) (`frontend/` React + Vite + Tailwind)
+- **Live API:** [powergrid-eri-api-0m4x.onrender.com](https://powergrid-eri-api-0m4x.onrender.com) (`backend/` FastAPI service on Render)
+- `data/`: synthetic datasets and ingestion-ready PDFs
+- `models/`: trained local artifacts verified via SHA-256 manifest
 
-See the [Operator guide](docs/USER-GUIDE.md) for dashboard workflows and the [Developer guide](docs/DEVELOPER-GUIDE.md) for deployment and maintenance.
+See the [Operator guide](docs/USER-GUIDE.md) for dashboard workflows, [Developer guide](docs/DEVELOPER-GUIDE.md) for architecture and runbooks, and [Design system](docs/DESIGN-SYSTEM.md) for UI tokens.
 
 ## Stack
 
-- Frontend: React 18, Vite, Tailwind CSS, Recharts, React-Leaflet
-- Backend: FastAPI, SQLAlchemy, Neon PostgreSQL, Gemini 3.5 Flash, Qdrant
-- ML/runtime: scikit-learn, XGBoost, Prophet, LightGBM, SafeTensors and NumPy for anomaly inference
-- Hosting: Vercel free tier + Render free web service + Neon PostgreSQL
+- Frontend: React 18, TypeScript, Vite, Tailwind CSS, Recharts, React-Leaflet
+- Backend: FastAPI, SQLAlchemy, Alembic, Neon PostgreSQL (`aws-us-west-2`), Gemini 3.5 Flash, Qdrant Cloud (`free2` / strict mode)
+- ML/runtime: scikit-learn, XGBoost, Prophet, LightGBM, SafeTensors, and NumPy for autoencoder inference
+- Hosting: Vercel (frontend) + Render (`oregon` free web service) + Neon PostgreSQL + Qdrant Cloud
 
 ## Repo layout
 
 ```text
 power-forecasting/
+├── .gitattributes             # Binary preservation for models/** SHA-256 integrity
 ├── frontend/                  # Vite dashboard deployed on Vercel
 │   ├── public/snapshots/      # Split JSON contracts consumed on boot
 │   └── src/
@@ -165,16 +171,18 @@ Key variables:
 
 ### Vercel
 
-1. Import the repo
-2. Set Root Directory to `frontend`
-3. Add `VITE_API_BASE_URL` pointing to the Render backend
+1. Import the repo (`msrishav-28/power-forecasting`)
+2. Set Framework Preset to `Vite`, Root Directory to `frontend`, Build Command to `npm run build`, and Output Directory to `dist`
+3. Add `VITE_API_BASE_URL` pointing to the Render backend (`https://powergrid-eri-api-0m4x.onrender.com`)
 4. Deploy
 
 Snapshots used by the dashboard live in `frontend/public/snapshots/` and are bundled at build time. If you regenerate the underlying data, run `py utils/export_dashboard_snapshot.py` and commit the refreshed snapshots before triggering a Vercel build.
 
-### Render
+### Render and Qdrant Cloud
 
-The root `render.yaml` provisions the API service. Supply Neon connection strings and the other applicable `sync: false` values in Render.
+The root `render.yaml` provisions the API service (`powergrid-eri-api-0m4x` in `oregon`). Supply Neon connection strings (`aws-us-west-2` to match Render `oregon`) and the other applicable `sync: false` values in Render. Note `.gitattributes` preserves `models/**` as binary so Linux checkouts match `models/manifest.sha256` byte-for-byte.
+
+If you configure Qdrant Cloud Document Q&A later: ensure billing details are saved on Qdrant Cloud before creating the `free2` cluster, wire `QDRANT_URL`, `QDRANT_API_KEY`, and `GEMINI_API_KEY`, ingest `data/ingestion/*.pdf` via `backend/ingestion/ingest_documents.py` (which also creates Qdrant strict-mode payload indexes), and set `RAG_CORPUS_ENABLED=true`.
 
 If you configure it manually:
 

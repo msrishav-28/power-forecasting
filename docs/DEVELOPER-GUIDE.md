@@ -56,11 +56,11 @@ sequenceDiagram
 
 Send `Authorization: Bearer <token>`. Tokens expire after 12 hours by default. Login allows 10 requests per minute, prediction routes 30 per minute and AI routes 5 per minute and 30 per hour. The default insight TTL is six hours. Remote document chat reserves two calls against `GEMINI_DAILY_CALL_CAP` (default 500) for embedding and generation. Quota exhaustion returns HTTP 429 for remote chat. Insights can fall back locally.
 
-## Neon and Render
+## Neon, Render, and Qdrant Cloud
 
-1. Set `DATABASE_URL` to the pooled Neon URL for SQLAlchemy. Export `DATABASE_URL_UNPOOLED` as the direct URL for the same database in the migration process. Alembic reads this override from the environment and otherwise falls back to the runtime URL or local SQLite.
-2. Use the root `render.yaml` with working directory `backend`. Supply explicit `FRONTEND_ORIGINS` and `OPERATOR_PASSWORD_HASH` in `pbkdf2_sha256$rounds$hexsalt$hexdigest` format. Render generates `AUTH_SECRET_KEY`. Keep credentials out of Vite variables.
-3. On Free, the blueprint runs the following `startCommand`. A 512 MB limit selects Core automatically.
+1. Set `DATABASE_URL` to the pooled Neon URL for SQLAlchemy (colocated in `aws-us-west-2` with Render `oregon`). Export `DATABASE_URL_UNPOOLED` as the direct URL for the same database in the migration process. Alembic reads this override from the environment and otherwise falls back to the runtime URL or local SQLite.
+2. Use the root `render.yaml` with working directory `backend` (`powergrid-eri-api-0m4x`). Supply explicit `FRONTEND_ORIGINS` and `OPERATOR_PASSWORD_HASH` in `pbkdf2_sha256$rounds$hexsalt$hexdigest` format. Render generates `AUTH_SECRET_KEY`. Keep credentials out of Vite variables.
+3. On Free, the blueprint runs the following `startCommand`. A 512 MB cgroup limit selects Core automatically via `/sys/fs/cgroup/memory.max`.
 
 ```bash
 alembic upgrade head && python -m app.services.database_seed && uvicorn app.main:app --host 0.0.0.0 --port $PORT
@@ -70,7 +70,7 @@ On Starter+, move `alembic upgrade head && python -m app.services.database_seed`
 
 ## Retrain and verify
 
-Run from the repository root in a training environment with the synthetic data available. Training replaces the model artifacts and regenerates `models/manifest.sha256`.
+Run from the repository root in a training environment with the synthetic data available. Training replaces the model artifacts and regenerates `models/manifest.sha256`. Root `.gitattributes` marks `models/**` as `binary` so Git preserves exact bytes (including LF line endings in `outage_classifier.txt`) between Windows and Linux checkouts.
 
 ```bash
 python -m pip install -r backend/requirements-train.txt
@@ -82,9 +82,9 @@ Require every file to pass before publishing the artifacts and manifest together
 
 ## Document ingestion and pruning
 
-Migrate the target database first. Set `GEMINI_API_KEY`, `QDRANT_URL`, `QDRANT_COLLECTION` and any required `QDRANT_API_KEY`. Put the complete approved PDF set directly in `data/ingestion/`, then run `python backend/ingestion/ingest_documents.py` from the root.
+Migrate the target database first. Creating a Qdrant Cloud `free2` cluster requires payment details on the Qdrant Cloud account first. Once provisioned, set `GEMINI_API_KEY`, `QDRANT_URL`, `QDRANT_COLLECTION` and any required `QDRANT_API_KEY`. Put the complete approved PDF set directly in `data/ingestion/`, then run `python backend/ingestion/ingest_documents.py` from the root.
 
-The script rejects an empty folder. Before indexing, it deletes Qdrant points and PostgreSQL rows for missing filenames. Review removals before running it. It embeds text chunks into 768-dimensional vectors and mirrors content and page metadata in PostgreSQL. Verify both stores, set `RAG_CORPUS_ENABLED=true` for the dashboard, restart and check a cited answer against a known page.
+The script rejects an empty folder, creates strict-mode payload indexes (`source_path`, `title` as `keyword`; `page_number` as `integer`) in Qdrant if absent, and deletes Qdrant points and PostgreSQL rows for missing filenames before indexing. Review removals before running it. It embeds text chunks into 768-dimensional vectors and mirrors content and page metadata in PostgreSQL. Verify both stores, set `RAG_CORPUS_ENABLED=true` for the dashboard, restart and check a cited answer against a known page.
 
 ## CI checks
 
