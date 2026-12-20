@@ -1,8 +1,8 @@
-import { createContext, startTransition, useState, type PropsWithChildren } from 'react'
+import { createContext, startTransition, useCallback, useState, type PropsWithChildren } from 'react'
 
 import type { MetaSnapshot } from '../lib/contracts'
 
-interface DashboardFiltersState {
+export interface DashboardFiltersState {
   states: string[]
   voltageLevel: number | 'All'
   startDate: string
@@ -11,7 +11,9 @@ interface DashboardFiltersState {
 
 interface DashboardContextValue {
   filters: DashboardFiltersState
+  defaultRange: { start: string; end: string }
   hydrateFromMeta: (meta: MetaSnapshot) => void
+  resetFilters: (meta: MetaSnapshot) => void
   setStates: (states: string[]) => void
   setVoltageLevel: (voltageLevel: number | 'All') => void
   setDateRange: (startDate: string, endDate: string) => void
@@ -27,12 +29,27 @@ export function DashboardFiltersProvider({ children }: PropsWithChildren) {
     startDate: '',
     endDate: '',
   })
+  const [defaultRange, setDefaultRange] = useState({ start: '', end: '' })
   const [hydrated, setHydrated] = useState(false)
 
-  const hydrateFromMeta = (meta: MetaSnapshot) => {
-    if (hydrated) {
-      return
-    }
+  const hydrateFromMeta = useCallback(
+    (meta: MetaSnapshot) => {
+      if (hydrated) return
+      startTransition(() => {
+        setDefaultRange(meta.filters.defaultDateRange)
+        setFilters({
+          states: meta.filters.states,
+          voltageLevel: 'All',
+          startDate: meta.filters.defaultDateRange.start,
+          endDate: meta.filters.defaultDateRange.end,
+        })
+        setHydrated(true)
+      })
+    },
+    [hydrated],
+  )
+
+  const resetFilters = useCallback((meta: MetaSnapshot) => {
     startTransition(() => {
       setFilters({
         states: meta.filters.states,
@@ -40,13 +57,14 @@ export function DashboardFiltersProvider({ children }: PropsWithChildren) {
         startDate: meta.filters.defaultDateRange.start,
         endDate: meta.filters.defaultDateRange.end,
       })
-      setHydrated(true)
     })
-  }
+  }, [])
 
   const value: DashboardContextValue = {
     filters,
+    defaultRange,
     hydrateFromMeta,
+    resetFilters,
     setStates: (states) =>
       startTransition(() => {
         setFilters((current) => ({ ...current, states }))

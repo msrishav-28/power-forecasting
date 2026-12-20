@@ -12,16 +12,38 @@ export function formatCompact(value: number) {
 }
 
 export function formatDateTime(value: string) {
-  return format(new Date(value), 'dd MMM yyyy, HH:mm')
+  const parsed = new Date(value)
+  if (Number.isNaN(parsed.getTime())) return value
+  return format(parsed, 'dd MMM yyyy, HH:mm')
 }
 
 export function toDateInputValue(value: string) {
   return value.slice(0, 10)
 }
 
+export function getIstScenarioClock(now: Date = new Date()) {
+  const parts = new Intl.DateTimeFormat('en-US', {
+    timeZone: 'Asia/Kolkata',
+    month: 'numeric',
+    hour: 'numeric',
+    hour12: false,
+  }).formatToParts(now)
+  const month = Number(parts.find((p) => p.type === 'month')?.value ?? 1)
+  const rawHour = Number(parts.find((p) => p.type === 'hour')?.value ?? 0)
+  const hour = rawHour === 24 ? 0 : rawHour
+  return { month, hour, zoneLabel: 'IST' as const }
+}
+
 export function riskTone(value: string) {
-  if (value === 'Critical' || value === 'critical') return 'bg-red-100 text-red-700'
-  if (value === 'High' || value === 'warning') return 'bg-orange-100 text-orange-700'
-  if (value === 'Medium' || value === 'watch') return 'bg-amber-100 text-amber-700'
-  return 'bg-emerald-100 text-emerald-700'
+  const normalized = value.toLowerCase()
+  if (normalized === 'critical' || normalized === 'equipment failure' || normalized === 'lightning') {
+    return 'border border-edge bg-statusCritBg text-statusCrit'
+  }
+  if (normalized === 'high' || normalized === 'warning' || normalized === 'overloading' || normalized === 'tree contact') {
+    return 'border border-edge bg-statusWarnBg text-statusWarn'
+  }
+  if (normalized === 'medium' || normalized === 'watch' || normalized === 'moderate') {
+    return 'border border-edge bg-statusInfoBg text-statusInfo'
+  }
+  return 'border border-edge bg-statusOkBg text-statusOk'
 }

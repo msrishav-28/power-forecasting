@@ -2,81 +2,60 @@ import { Menu, X } from 'lucide-react'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 
 interface MobileNavProps {
-  /** Sidebar element to render inside the drawer. */
   children: (close: () => void) => ReactNode
-  /** ClassName applied to the trigger button. */
   triggerClassName?: string
 }
 
-/**
- * MobileNav — hamburger trigger + slide-over drawer wrapping the Sidebar.
- * Visible only below `lg:` (controlled by parent rendering). Light-touch
- * focus management: focus moves to the close button on open, returns to
- * the trigger on close. Backdrop click and Escape both dismiss.
- */
 export function MobileNav({ children, triggerClassName = '' }: MobileNavProps) {
   const [open, setOpen] = useState(false)
   const triggerRef = useRef<HTMLButtonElement>(null)
   const closeRef = useRef<HTMLButtonElement>(null)
 
+  const wasOpenRef = useRef(false)
+  const dialogRef = useRef<HTMLDialogElement>(null)
   const close = () => setOpen(false)
 
   useEffect(() => {
+    const dialog = dialogRef.current
+    if (!open && wasOpenRef.current) {
+      triggerRef.current?.focus()
+    }
+    wasOpenRef.current = open
     if (!open) return
-    closeRef.current?.focus()
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') close()
-    }
-    document.addEventListener('keydown', onKey)
-    document.body.style.overflow = 'hidden'
-    return () => {
-      document.removeEventListener('keydown', onKey)
-      document.body.style.overflow = ''
-    }
-  }, [open])
 
-  useEffect(() => {
-    if (!open) triggerRef.current?.focus()
+    dialog?.showModal()
+    closeRef.current?.focus()
+    const previous = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    const desktop = window.matchMedia?.('(min-width: 1024px)')
+    desktop?.addEventListener('change', close)
+    return () => {
+      desktop?.removeEventListener('change', close)
+      document.body.style.overflow = previous
+      dialog?.close()
+    }
   }, [open])
 
   return (
     <>
-      <button
-        ref={triggerRef}
-        type="button"
-        onClick={() => setOpen(true)}
-        aria-expanded={open}
-        aria-controls="mobile-nav-drawer"
-        className={`inline-flex h-10 w-10 items-center justify-center rounded-2xl border border-glassEdge bg-white/60 text-ink shadow-glass transition hover:bg-white/80 lg:hidden ${triggerClassName}`}
-      >
-        <Menu className="h-5 w-5" aria-hidden />
-        <span className="sr-only">Open navigation</span>
+      <button ref={triggerRef} type="button" aria-label="Open navigation" aria-expanded={open}
+        aria-controls="mobile-nav-drawer" onClick={() => setOpen(true)}
+        className={`grid h-11 w-11 shrink-0 place-items-center rounded-control hover:bg-inset lg:hidden ${triggerClassName}`}>
+        <Menu size={20} aria-hidden />
       </button>
-
-      {open && (
-        <div className="fixed inset-0 z-50 lg:hidden" role="dialog" aria-modal="true" id="mobile-nav-drawer">
-          <button
-            type="button"
-            onClick={close}
-            aria-label="Close navigation overlay"
-            className="absolute inset-0 bg-ink/30 backdrop-blur-glass animate-cross-fade"
-          />
-          <div className="absolute inset-y-0 left-0 flex w-[min(320px,90vw)] flex-col overflow-y-auto bg-panel/95 p-4 shadow-panel backdrop-blur-glass animate-fade-up">
-            <div className="mb-4 flex items-center justify-end">
-              <button
-                ref={closeRef}
-                type="button"
-                onClick={close}
-                className="inline-flex h-10 w-10 items-center justify-center rounded-2xl border border-glassEdge bg-white/60 text-ink shadow-glass transition hover:bg-white/80"
-              >
-                <X className="h-5 w-5" aria-hidden />
-                <span className="sr-only">Close navigation</span>
-              </button>
-            </div>
-            {children(close)}
-          </div>
+      <dialog ref={dialogRef} id="mobile-nav-drawer" aria-label="Dashboard navigation"
+        onCancel={close}
+        onKeyDown={(event) => { if (event.key === 'Escape') close() }}
+        onClick={(event) => { if (event.target === event.currentTarget) close() }}
+        className="m-0 h-dvh max-h-none w-[min(320px,94vw)] bg-panel p-0 text-ink backdrop:bg-canvas backdrop:opacity-75">
+        <div className="min-h-full p-3">
+          <button ref={closeRef} type="button" aria-label="Close navigation" onClick={close}
+            className="mb-2 ml-auto grid h-11 w-11 place-items-center rounded-control border border-edge hover:bg-inset">
+            <X size={20} aria-hidden />
+          </button>
+          {open && children(close)}
         </div>
-      )}
+      </dialog>
     </>
   )
 }

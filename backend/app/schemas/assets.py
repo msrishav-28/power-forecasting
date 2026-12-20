@@ -4,11 +4,11 @@ from pydantic import BaseModel, Field
 
 
 class RulPredictionRequest(BaseModel):
-    asset_id: str
+    asset_id: str = Field(min_length=2, max_length=32, pattern=r"^[A-Za-z0-9_-]+$")
 
 
 class AnomalyPredictionRequest(BaseModel):
-    asset_id: str
+    asset_id: str = Field(min_length=2, max_length=32, pattern=r"^[A-Za-z0-9_-]+$")
 
 
 class RulPredictionResponse(BaseModel):

@@ -28,9 +28,23 @@ def _build_database_url() -> str:
 
 
 DATABASE_URL = _build_database_url()
-CONNECT_ARGS = {"check_same_thread": False} if DATABASE_URL.startswith("sqlite") else {}
+if DATABASE_URL.startswith("sqlite"):
+    ENGINE_OPTIONS = {
+        "pool_pre_ping": True,
+        "connect_args": {"check_same_thread": False},
+    }
+elif DATABASE_URL.startswith("postgresql"):
+    ENGINE_OPTIONS = {
+        "pool_pre_ping": True,
+        "pool_size": 5,
+        "max_overflow": 5,
+        "pool_recycle": 1800,
+        "connect_args": {"connect_timeout": 5},
+    }
+else:
+    ENGINE_OPTIONS = {"pool_pre_ping": True}
 
-engine = create_engine(DATABASE_URL, future=True, pool_pre_ping=True, connect_args=CONNECT_ARGS)
+engine = create_engine(DATABASE_URL, future=True, **ENGINE_OPTIONS)
 SessionLocal = sessionmaker(bind=engine, autoflush=False, autocommit=False, expire_on_commit=False, class_=Session)
 
 

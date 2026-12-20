@@ -1,13 +1,13 @@
 {
-  "generatedAt": "2026-05-08T12:13:57.827034+00:00",
+  "generatedAt": "2026-12-20T21:25:03.675676+00:00",
   "app": {
     "title": "POWERGRID ER-I Intelligence Dashboard",
     "region": "Eastern Region-I",
-    "deployment": "Vite + Vercel frontend, FastAPI + Render backend",
-    "frontend": "React + Vite + Tailwind + Tremor + Recharts + React-Leaflet",
-    "backend": "FastAPI + Render free web service",
-    "database": "Render Postgres free tier",
-    "llm": "Gemini 2.0 Flash",
+    "deployment": "Vite + Vercel frontend, FastAPI + Render backend, Neon PostgreSQL",
+    "frontend": "React + Vite + Tailwind + Recharts + React-Leaflet",
+    "backend": "FastAPI + Render web service",
+    "database": "Neon PostgreSQL",
+    "llm": "Gemini 3.5 Flash",
     "rag": "Qdrant Cloud free tier"
   },
   "filters": {

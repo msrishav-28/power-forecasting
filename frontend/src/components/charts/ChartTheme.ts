@@ -4,16 +4,16 @@
  */
 
 export const chartPalette = {
-  primary: '#1d4ed8', // brandBlue / radar
-  secondary: '#0f766e', // brandTeal / sea
-  accent: '#6366f1', // brandIndigo
-  warn: '#ff6b35', // signal
-  ink: '#213547',
-  muted: '#5b6577',
+  primary: 'var(--chart-1)',
+  secondary: 'var(--chart-3)',
+  accent: 'var(--chart-4)',
+  warn: 'var(--chart-2)',
+  ink: 'var(--text-primary)',
+  muted: 'var(--text-muted)',
 } as const
 
 export const chartGrid = {
-  stroke: 'rgba(91, 101, 119, 0.10)',
+  stroke: 'var(--chart-grid)',
   strokeWidth: 1,
   strokeDasharray: '0',
   vertical: false,
@@ -23,7 +23,7 @@ export const chartAxis = {
   axisLine: false as const,
   tickLine: false as const,
   tick: {
-    fill: chartPalette.muted,
+    fill: 'var(--chart-axis)',
     fontFamily: '"JetBrains Mono", monospace',
     fontSize: 11,
     letterSpacing: 0.5,

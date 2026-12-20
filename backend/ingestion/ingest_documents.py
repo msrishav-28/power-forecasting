@@ -9,7 +9,8 @@ import pdfplumber
 from google import genai
 from google.genai import types
 from qdrant_client import QdrantClient
-from qdrant_client.http.models import Distance, PointStruct, VectorParams
+from qdrant_client.http.models import Distance, PointIdsList, PointStruct, VectorParams
+from sqlalchemy import select
 
 BACKEND_ROOT = Path(__file__).resolve().parents[1]
 if str(BACKEND_ROOT) not in sys.path:
@@ -50,11 +51,30 @@ def main() -> None:
         raise RuntimeError(f"No PDFs found in {source_dir}")
 
     init_db()
-    client = genai.Client(api_key=settings.gemini_api_key)
+    client = genai.Client(
+        api_key=settings.gemini_api_key,
+        http_options=types.HttpOptions(timeout=15000),
+    )
     qdrant = QdrantClient(url=settings.qdrant_url, api_key=settings.qdrant_api_key)
     ensure_collection(qdrant, settings.qdrant_collection)
 
     with SessionLocal() as session:
+        present_names = {pdf_path.name for pdf_path in pdf_paths}
+        orphaned = [
+            record
+            for record in session.scalars(select(DocumentRecord)).all()
+            if (str(record.source_path or "").replace("\\", "/").rsplit("/", 1)[-1] not in present_names)
+        ]
+        if orphaned:
+            orphaned_ids = [record.id for record in orphaned]
+            qdrant.delete(
+                collection_name=settings.qdrant_collection,
+                points_selector=PointIdsList(points=orphaned_ids),
+            )
+            for record in orphaned:
+                session.delete(record)
+            session.commit()
+
         for pdf_path in pdf_paths:
             with pdfplumber.open(pdf_path) as pdf:
                 for page_index, page in enumerate(pdf.pages, start=1):
@@ -71,7 +91,7 @@ def main() -> None:
                         vector = list(embed_result.embeddings[0].values)
                         payload = {
                             "title": pdf_path.stem,
-                            "source_path": str(pdf_path),
+                            "source_path": pdf_path.name,
                             "page_number": page_index,
                             "chunk_index": chunk_index,
                             "content": chunk,
@@ -86,7 +106,7 @@ def main() -> None:
                                 id=doc_id,
                                 document_title=pdf_path.stem,
                                 source_url=None,
-                                source_path=str(pdf_path),
+                                source_path=pdf_path.name,
                                 page_number=page_index,
                                 chunk_index=chunk_index,
                                 content=chunk,

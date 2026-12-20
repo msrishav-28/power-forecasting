@@ -15,11 +15,8 @@ from app.services.snapshot_builder import write_split_snapshots
 
 
 def main() -> None:
-    destinations = [
-        ROOT / "frontend" / "public" / "snapshots",
-        ROOT / "data" / "processed" / "snapshots",
-    ]
-    written = write_split_snapshots(*destinations)
+    destination = ROOT / "frontend" / "public" / "snapshots"
+    written = write_split_snapshots(destination)
     for path in written:
         print(f"Wrote {path}")
 

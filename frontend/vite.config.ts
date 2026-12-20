@@ -14,8 +14,8 @@ export default defineConfig({
           if (id.includes('recharts')) {
             return 'charts'
           }
-          if (id.includes('@tremor') || id.includes('@tanstack')) {
-            return 'dashboard-vendor'
+          if (id.includes('@tanstack')) {
+            return 'query-vendor'
           }
           if (id.includes('react-router-dom') || id.includes('react-dom') || id.includes('node_modules/react/')) {
             return 'react-vendor'

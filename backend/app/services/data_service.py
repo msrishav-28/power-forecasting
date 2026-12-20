@@ -10,7 +10,7 @@ from app.services.snapshot_builder import load_frames
 @lru_cache(maxsize=1)
 def get_frames() -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame, pd.DataFrame, pd.DataFrame, pd.DataFrame]:
     frames = load_frames()
-    return tuple(frame.copy() for frame in frames)
+    return frames
 
 
 def clear_frames_cache() -> None:

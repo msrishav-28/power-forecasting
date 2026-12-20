@@ -1,39 +1,47 @@
-databases:
-  - name: powergrid-db
-    databaseName: powergrid
-    user: poweruser
-    plan: free
-
 services:
   - type: web
     name: powergrid-eri-api
     runtime: python
     rootDir: backend
-    # Training is best-effort: if it fails (e.g. Prophet/cmdstanpy regression),
-    # the build still succeeds and the runtime falls back to the model artifacts
-    # committed under models/. All 10 artifacts are tracked in git.
-    buildCommand: pip install -r requirements.txt && cd .. && (python train_models_fast.py || echo "[WARN] Build-time training failed; falling back to committed model artifacts in models/")
-    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    buildCommand: pip install -r requirements.txt
+    # On Render free tier (<= 512 MB RAM), MODEL_PROFILE=auto loads core models safely
+    # and runs schema migration + seeding at boot. On paid Starter+ tiers, move alembic
+    # and seed into preDeployCommand; >768 MB RAM automatically activates all 9 models.
+    startCommand: alembic upgrade head && python -m app.services.database_seed && uvicorn app.main:app --host 0.0.0.0 --port $PORT
     healthCheckPath: /health
     plan: free
     envVars:
-      - key: DATABASE_URL
-        fromDatabase:
-          name: powergrid-db
-          property: connectionString
+      - key: DATABASE_URL  # Neon pooled connection string
+        sync: false
+      - key: DATABASE_URL_UNPOOLED  # Neon direct connection string for Alembic migrations
+        sync: false
+      - key: MODEL_PROFILE
+        value: auto
+      - key: GEMINI_DAILY_CALL_CAP
+        value: "500"
+      - key: AUTH_SECRET_KEY
+        generateValue: true
+      - key: OPERATOR_USERNAME
+        value: operator
+      - key: OPERATOR_PASSWORD_HASH
+        sync: false
+      - key: RAG_CORPUS_ENABLED
+        value: "false"
+      - key: HUGGINGFACE_MODEL_REVISION
+        sync: false
       - key: ENVIRONMENT
         value: production
       - key: PYTHON_VERSION
-        value: 3.12.3
+        value: 3.12.14
       # Required: comma-separated list of Vercel/custom-domain origins.
       # Set in the Render dashboard at first deploy, e.g. https://<your-app>.vercel.app
       - key: FRONTEND_ORIGINS
         sync: false
-      # Optional integrations — leave blank to let the backend use graceful fallbacks.
+      # Optional integrations
       - key: GEMINI_API_KEY
         sync: false
       - key: GEMINI_MODEL
-        value: gemini-2.0-flash
+        value: gemini-3.5-flash
       - key: GEMINI_EMBEDDING_MODEL
         value: gemini-embedding-001
       - key: QDRANT_URL

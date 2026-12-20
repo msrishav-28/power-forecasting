@@ -5,7 +5,12 @@ Generates realistic transformer sensor data, grid operations data, and satellite
 import numpy as np
 import pandas as pd
 from datetime import datetime, timedelta
-import pickle
+import sys
+from pathlib import Path
+
+if __name__ == "__main__":
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from backend.app.ml.ndvi_rules import classify_ndvi_risk
 import os
 
 np.random.seed(42)
@@ -54,7 +59,7 @@ def generate_asset_data():
 
 def generate_sensor_readings(asset_id, fault_type, age_years, start_date, end_date):
     """Generate hourly sensor readings for a transformer."""
-    dates = pd.date_range(start_date, end_date, freq="1H")
+    dates = pd.date_range(start_date, end_date, freq="1h")
     n = len(dates)
     
     # Base parameters affected by age and fault
@@ -62,8 +67,8 @@ def generate_sensor_readings(asset_id, fault_type, age_years, start_date, end_da
     
     # Seasonal patterns - convert to numpy arrays
     hour_of_day = dates.hour.to_numpy()
-    day_of_year = dates.dayofyear.to_numpy()
-    dayofweek = dates.dayofweek.to_numpy()
+    day_of_year = dates.day_of_year.to_numpy()
+    dayofweek = dates.day_of_week.to_numpy()
     
     # Temperature cycles
     daily_cycle = 5 * np.sin(2 * np.pi * hour_of_day / 24 - np.pi/2)  # Peak in afternoon
@@ -180,13 +185,13 @@ def generate_all_sensor_data(assets_df, start_date="2023-01-01", end_date="2024-
 
 def generate_posoco_data(start_date="2023-01-01", end_date="2024-12-31"):
     """Generate hourly grid operations data similar to POSOCO reports."""
-    dates = pd.date_range(start_date, end_date, freq="1H")
+    dates = pd.date_range(start_date, end_date, freq="1h")
     n = len(dates)
     
     hour = dates.hour
-    dayofweek = dates.dayofweek
+    dayofweek = dates.day_of_week
     month = dates.month
-    dayofyear = dates.dayofyear
+    dayofyear = dates.day_of_year
     
     # Base demand with seasonal pattern (higher in summer and winter)
     base_demand = 8500  # MW for ER-I region
@@ -261,7 +266,7 @@ def generate_outage_data(n_outages=1500, start_date="2023-01-01", end_date="2024
         hour = timestamp.hour
         month = timestamp.month
         wind_speed = np.random.exponential(3) + (5 if month in [6, 7, 8, 9] else 0)  # Monsoon winds
-        temperature = 25 + 10 * np.sin(2 * np.pi * timestamp.dayofyear / 365) + np.random.normal(0, 3)
+        temperature = 25 + 10 * np.sin(2 * np.pi * timestamp.day_of_year / 365) + np.random.normal(0, 3)
         rainfall = np.random.exponential(10) if month in [6, 7, 8, 9] else np.random.exponential(1)
         load_pct = np.random.normal(75, 15)
         
@@ -416,19 +421,11 @@ def generate_ndvi_timeseries(corridor_df, start_date="2023-01-01", end_date="202
 
 def generate_risk_labels(ndvi_df):
     """Generate risk labels based on NDVI thresholds."""
-    def ndvi_risk_label(row):
-        if row["ndvi"] > 0.7 and row["ndvi_3m_delta"] > 0.05:
-            return "Critical"
-        elif row["ndvi"] > 0.55:
-            return "High"
-        elif row["ndvi"] > 0.35:
-            return "Medium"
-        else:
-            return "Low"
-    
     # Get latest NDVI for each segment
     latest_ndvi = ndvi_df.sort_values("month").groupby("segment_id").last().reset_index()
-    latest_ndvi["risk_label"] = latest_ndvi.apply(ndvi_risk_label, axis=1)
+    latest_ndvi["risk_label"] = [
+        classify_ndvi_risk(row.ndvi, row.ndvi_3m_delta) for row in latest_ndvi.itertuples()
+    ]
     return latest_ndvi[["segment_id", "ndvi", "ndvi_3m_delta", "risk_label"]]
 
 

@@ -10,6 +10,8 @@ from typing import Any
 import numpy as np
 import pandas as pd
 
+from app.ml.ndvi_rules import classify_ndvi_risk
+
 CAUSE_ORDER = [
     "Lightning",
     "Tree Contact",
@@ -98,16 +100,6 @@ def classify_asset_status(health_index: float, rul_days: float, anomaly_score: f
     if health_index < 72 or rul_days < 150 or anomaly_score >= 2.0:
         return "warning"
     return "stable"
-
-
-def classify_ndvi_risk(ndvi: float, delta_3m: float) -> str:
-    if ndvi > 0.44 and delta_3m > 0.03:
-        return "Critical"
-    if ndvi > 0.37:
-        return "High"
-    if ndvi > 0.29:
-        return "Medium"
-    return "Low"
 
 
 def clean_geometry(raw_value: Any) -> list[list[float]]:
@@ -340,7 +332,7 @@ def build_grid_snapshot(posoco_df: pd.DataFrame, outage_df: pd.DataFrame) -> dic
     recent_28 = daily.tail(28).copy()
     recent_mean = float(recent_28["demand_mw"].mean())
     weekday_profile = (
-        recent_28.assign(weekday=recent_28["date"].dt.dayofweek)
+        recent_28.assign(weekday=recent_28["date"].dt.day_of_week)
         .groupby("weekday")["demand_mw"]
         .mean()
         .div(recent_mean)
@@ -352,8 +344,8 @@ def build_grid_snapshot(posoco_df: pd.DataFrame, outage_df: pd.DataFrame) -> dic
     start_date = daily["date"].max() + pd.Timedelta(days=1)
     for offset in range(7):
         forecast_date = start_date + pd.Timedelta(days=offset)
-        day_factor = float(weekday_profile.get(forecast_date.dayofweek, 1.0))
-        seasonal_bump = math.sin((forecast_date.dayofyear / 365.0) * math.pi * 2.0) * 120.0
+        day_factor = float(weekday_profile.get(forecast_date.day_of_week, 1.0))
+        seasonal_bump = math.sin((forecast_date.day_of_year / 365.0) * math.pi * 2.0) * 120.0
         forecast = recent_mean * day_factor + demand_trend * (offset + 1) + seasonal_bump * 0.2
         band = max(220.0, forecast * 0.05)
         forecast_rows.append(
@@ -595,15 +587,15 @@ def build_split_snapshots() -> dict[str, dict[str, Any]]:
     earliest_sensor = sensor_df["timestamp"].min()
 
     meta = {
-        "generatedAt": pd.Timestamp.utcnow().isoformat(),
+        "generatedAt": pd.Timestamp.now("UTC").isoformat(),
         "app": {
             "title": "POWERGRID ER-I Intelligence Dashboard",
             "region": "Eastern Region-I",
-            "deployment": "Vite + Vercel frontend, FastAPI + Render backend",
-            "frontend": "React + Vite + Tailwind + Tremor + Recharts + React-Leaflet",
-            "backend": "FastAPI + Render free web service",
-            "database": "Render Postgres free tier",
-            "llm": "Gemini 2.0 Flash",
+            "deployment": "Vite + Vercel frontend, FastAPI + Render backend, Neon PostgreSQL",
+            "frontend": "React + Vite + Tailwind + Recharts + React-Leaflet",
+            "backend": "FastAPI + Render web service",
+            "database": "Neon PostgreSQL",
+            "llm": "Gemini 3.5 Flash",
             "rag": "Qdrant Cloud free tier",
         },
         "filters": {

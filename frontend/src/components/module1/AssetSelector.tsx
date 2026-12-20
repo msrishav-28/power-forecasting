@@ -19,53 +19,56 @@ export function AssetSelector({
   onSelect,
 }: AssetSelectorProps) {
   return (
-    <div className="rounded-panel border border-glassEdge bg-panel/70 p-pane shadow-glass backdrop-blur-glass">
-      <div className="flex items-center gap-3 rounded-2xl bg-white/70 px-4 py-3 shadow-insetSoft">
-        <Search className="h-4 w-4 text-muted" aria-hidden />
+    <section
+      aria-label="Asset selector"
+      className="rounded-card border border-edge bg-panel p-3 text-small tabular-nums"
+    >
+      <div className="flex items-center gap-2 rounded-control border border-edgeStrong bg-inset px-2">
+        <Search size={16} aria-hidden />
         <input
+          aria-label="Search assets"
+          className="min-h-11 min-w-0 flex-1 bg-transparent"
+          placeholder="ID, substation or state"
           value={search}
-          onChange={(event) => onSearchChange(event.target.value)}
-          placeholder="Search transformer, substation, or state"
-          className="w-full bg-transparent text-small text-ink outline-none"
+          onChange={(e) => onSearchChange(e.target.value)}
         />
+        {search && (
+          <button type="button" className="min-h-11 text-accent" onClick={() => onSearchChange('')}>
+            Clear
+          </button>
+        )}
       </div>
-      <div className="mt-4 max-h-[680px] space-y-3 overflow-auto pr-1 xl:max-h-[720px]">
+      <div className="mt-3 max-h-80 space-y-2 overflow-auto p-1 lg:max-h-[680px]">
+        {!assets.length && <p role="status">No assets match your search or filters.</p>}
         {assets.map((asset) => {
-          const selected = asset.assetId === selectedAssetId
+          const isSelected = asset.assetId === selectedAssetId
+          const assetType =
+            'assetType' in asset && typeof asset.assetType === 'string' ? asset.assetType : 'Transformer'
           return (
             <button
-              key={asset.assetId}
               type="button"
+              key={asset.assetId}
+              aria-pressed={isSelected}
               onClick={() => onSelect(asset.assetId)}
-              className={`w-full rounded-card p-4 text-left transition ${
-                selected
-                  ? 'bg-brand text-white shadow-glass'
-                  : 'bg-recessed/60 text-ink hover:bg-white/90'
-              }`}
+              className="w-full space-y-2 break-words rounded-control border border-edge p-3 text-left hover:bg-inset aria-pressed:border-accent aria-pressed:bg-inset"
             >
-              <div className="flex items-start justify-between gap-4">
-                <div>
-                  <div className="font-semibold">{asset.assetId}</div>
-                  <div className={`mt-1 text-small ${selected ? 'text-white/70' : 'text-muted'}`}>
-                    {asset.substation} · {asset.state}
-                  </div>
-                </div>
-                <span
-                  className={`rounded-pill px-3 py-1 text-eyebrow font-medium ${
-                    selected ? 'bg-white/15 text-white' : riskTone(asset.status)
-                  }`}
-                >
-                  {asset.status}
-                </span>
-              </div>
-              <div className={`mt-4 flex items-center justify-between text-small ${selected ? 'text-white/85' : 'text-ink'}`}>
-                <span>Health {asset.healthIndex}</span>
-                <span>RUL {Math.round(asset.rulDays)}d</span>
-              </div>
+              <span className="flex flex-wrap items-center justify-between gap-2">
+                <strong className="font-mono">{asset.assetId}</strong>
+                <span className={`rounded-pill px-2 py-1 ${riskTone(asset.status)}`}>{asset.status}</span>
+              </span>
+              <span className="block">
+                {assetType} · {asset.voltageKv} kV
+              </span>
+              <span className="block text-muted">
+                {asset.substation} · {asset.state}
+              </span>
+              <span className="block">
+                Health {asset.healthIndex} · RUL {Math.round(asset.rulDays)} d
+              </span>
             </button>
           )
         })}
       </div>
-    </div>
+    </section>
   )
 }

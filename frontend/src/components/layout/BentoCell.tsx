@@ -56,10 +56,10 @@ const bpCol: Record<Exclude<Breakpoint, 'base'>, Record<Span, string>> = {
     full: '2xl:col-span-full',
   },
   '3xl': {
-    1: '3xl:col-span-1', 2: '3xl:col-span-2', 3: '3xl:col-span-3', 4: '3xl:col-span-4',
-    5: '3xl:col-span-5', 6: '3xl:col-span-6', 7: '3xl:col-span-7', 8: '3xl:col-span-8',
-    9: '3xl:col-span-9', 10: '3xl:col-span-10', 11: '3xl:col-span-11', 12: '3xl:col-span-12',
-    full: '3xl:col-span-full',
+    1: 'min-[1920px]:col-span-1', 2: 'min-[1920px]:col-span-2', 3: 'min-[1920px]:col-span-3', 4: 'min-[1920px]:col-span-4',
+    5: 'min-[1920px]:col-span-5', 6: 'min-[1920px]:col-span-6', 7: 'min-[1920px]:col-span-7', 8: 'min-[1920px]:col-span-8',
+    9: 'min-[1920px]:col-span-9', 10: 'min-[1920px]:col-span-10', 11: 'min-[1920px]:col-span-11', 12: 'min-[1920px]:col-span-12',
+    full: 'min-[1920px]:col-span-full',
   },
 }
 
@@ -95,10 +95,10 @@ const bpRow: Record<Exclude<Breakpoint, 'base'>, Record<Span, string>> = {
     full: '2xl:row-span-full',
   },
   '3xl': {
-    1: '3xl:row-span-1', 2: '3xl:row-span-2', 3: '3xl:row-span-3', 4: '3xl:row-span-4',
-    5: '3xl:row-span-5', 6: '3xl:row-span-6', 7: '3xl:row-span-7', 8: '3xl:row-span-8',
-    9: '3xl:row-span-9', 10: '3xl:row-span-10', 11: '3xl:row-span-11', 12: '3xl:row-span-12',
-    full: '3xl:row-span-full',
+    1: 'min-[1920px]:row-span-1', 2: 'min-[1920px]:row-span-2', 3: 'min-[1920px]:row-span-3', 4: 'min-[1920px]:row-span-4',
+    5: 'min-[1920px]:row-span-5', 6: 'min-[1920px]:row-span-6', 7: 'min-[1920px]:row-span-7', 8: 'min-[1920px]:row-span-8',
+    9: 'min-[1920px]:row-span-9', 10: 'min-[1920px]:row-span-10', 11: 'min-[1920px]:row-span-11', 12: 'min-[1920px]:row-span-12',
+    full: 'min-[1920px]:row-span-full',
   },
 }
 
@@ -116,5 +116,5 @@ function spanToClassNames(span: ResponsiveSpan | undefined, base: Record<Span, s
 export function BentoCell({ colSpan, rowSpan, className = '', children }: BentoCellProps) {
   const col = spanToClassNames(colSpan, baseCol, bpCol)
   const row = spanToClassNames(rowSpan, baseRow, bpRow)
-  return <div className={`${col} ${row} ${className}`}>{children}</div>
+  return <div className={`min-w-0 ${col} ${row} ${className}`}>{children}</div>
 }

@@ -1,39 +1,47 @@
 from __future__ import annotations
 
-import sys
-import unittest
+import json
 import warnings
 from pathlib import Path
-
-warnings.filterwarnings(
-    "ignore",
-    message="numpy.core.multiarray is deprecated.*",
-    category=DeprecationWarning,
-)
-
-
-REPO_ROOT = Path(__file__).resolve().parents[2]
-BACKEND_ROOT = REPO_ROOT / "backend"
-if str(BACKEND_ROOT) not in sys.path:
-    sys.path.append(str(BACKEND_ROOT))
 
 from app.services.snapshot_builder import build_split_snapshots
 
 
-class SnapshotContractTests(unittest.TestCase):
-    def test_split_snapshot_shape(self) -> None:
+REPO_ROOT = Path(__file__).resolve().parents[2]
+SNAPSHOT_ROOT = REPO_ROOT / "frontend" / "public" / "snapshots"
+
+
+def test_split_snapshot_shape_and_zero_pandas4_warnings() -> None:
+    try:
+        from pandas.errors import Pandas4Warning
+    except ImportError:
+        Pandas4Warning = Warning
+
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
         payload = build_split_snapshots()
 
-        self.assertEqual(set(payload.keys()), {"meta", "assets", "grid", "corridors"})
-        self.assertIn("filters", payload["meta"])
-        self.assertTrue(payload["assets"]["assets"])
-        self.assertTrue(payload["grid"]["loadForecast"])
-        self.assertTrue(payload["corridors"]["segments"])
+    pandas4 = [item for item in caught if issubclass(item.category, Pandas4Warning)]
+    assert pandas4 == []
+    assert set(payload) == {"meta", "assets", "grid", "corridors"}
+    assert "filters" in payload["meta"]
+    assert payload["assets"]["assets"]
+    assert payload["grid"]["loadForecast"]
+    assert payload["corridors"]["segments"]
 
-        asset = payload["assets"]["assets"][0]
-        self.assertIn("assetId", asset)
-        self.assertIn("history", asset)
+    asset = payload["assets"]["assets"][0]
+    assert "assetId" in asset
+    assert "history" in asset
+    corridor = payload["corridors"]["segments"][0]
+    assert "geometry" in corridor
+    assert "forecast" in corridor
 
-        corridor = payload["corridors"]["segments"][0]
-        self.assertIn("geometry", corridor)
-        self.assertIn("forecast", corridor)
+
+def test_committed_snapshot_contract_matches_canonical_output() -> None:
+    canonical = build_split_snapshots()
+    for name in ("meta", "assets", "grid", "corridors"):
+        committed = json.loads((SNAPSHOT_ROOT / f"{name}.json").read_text(encoding="utf-8"))
+        assert set(committed) == set(canonical[name])
+
+        if name == "corridors":
+            assert committed["riskSummary"] == canonical[name]["riskSummary"]

@@ -1,47 +1,49 @@
-import { Waves } from 'lucide-react'
+import { Moon, Sun } from 'lucide-react'
 import type { ReactNode } from 'react'
 
+import { useAuth } from '../../hooks/use-auth'
+import { useCapabilities } from '../../hooks/use-capabilities'
+import { useTheme } from '../../hooks/use-theme'
 import type { MetaSnapshot } from '../../lib/contracts'
+import { Toolbar } from './Toolbar'
 
 interface TopNavProps {
   meta: MetaSnapshot
-  /** Slot for hamburger button on mobile (rendered to the left of the brand). */
   leading?: ReactNode
+  toolbar?: ReactNode
 }
 
-/**
- * TopNav — persistent top navigation bar.
- *
- * Composition:
- *   [hamburger (mobile)]  [brand mark + title]                  [region badge]
- *
- * Primary navigation lives in the Sidebar on desktop and inside the mobile
- * drawer below `lg:` — so this bar stays clean. Glass surface, sticky.
- */
-export function TopNav({ meta, leading }: TopNavProps) {
-  return (
-    <header className="sticky top-0 z-40 border-b border-glassEdge bg-panel/70 backdrop-blur-glass shadow-glass">
-      <div className="mx-auto flex max-w-content items-center justify-between gap-4 px-4 py-3 sm:px-6 lg:px-8">
-        <div className="flex min-w-0 items-center gap-3">
-          {leading}
-          <span
-            aria-hidden
-            className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl bg-brand text-white shadow-glass"
-          >
-            <Waves className="h-5 w-5" />
-          </span>
-          <div className="min-w-0">
-            <p className="font-mono text-eyebrow uppercase text-muted">POWERGRID</p>
-            <p className="truncate text-h3 font-semibold leading-none text-ink">ER-I Intelligence</p>
-          </div>
-        </div>
+export function TopNav({ meta, leading, toolbar = <Toolbar /> }: TopNavProps) {
+  const { theme, toggleTheme } = useTheme()
+  const { username, signOut, openAuthDialog } = useAuth()
+  const { data, isError } = useCapabilities()
+  const models = Object.values(data?.models ?? {})
+  const status = isError ? 'Offline · Snapshots' : data?.active_profile === 'core'
+    ? 'Core' + (data.memory_limit_mb ? ' · ' + data.memory_limit_mb + 'MB mode' : '')
+    : data ? 'Full · ' + models.filter(model => model.loaded).length + '/' + models.length : null
+  const next = theme === 'dark' ? 'Light' : 'Dark'
+  const Icon = theme === 'dark' ? Sun : Moon
 
-        <div className="flex items-center gap-2">
-          <span className="hidden items-center gap-2 rounded-pill border border-glassEdge bg-white/50 px-3 py-1.5 font-mono text-eyebrow uppercase text-muted sm:inline-flex">
-            <span aria-hidden className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
-            {meta.app.region}
+  return (
+    <header className="sticky top-0 z-[1001] h-16 border-b border-edge bg-panel">
+      <div className="mx-auto flex h-full max-w-content items-center gap-1 px-2 sm:gap-3 sm:px-6 lg:px-8">
+        {leading}
+        {toolbar}
+        {status && (
+          <span title={meta.app.region} className="hidden shrink-0 rounded-pill bg-inset px-3 py-1 font-mono text-eyebrow uppercase tabular-nums text-muted lg:inline">
+            {status}
           </span>
-        </div>
+        )}
+        <button id="operator-session" type="button" onClick={username ? signOut : openAuthDialog}
+          className="min-h-11 shrink-0 rounded-control border border-edge px-2 text-small font-medium hover:bg-inset">
+          {username && <span className="hidden sm:inline">{username} · </span>}
+          {username ? 'Sign out' : 'Sign in'}
+        </button>
+        <button type="button" onClick={toggleTheme} aria-label={`Switch to ${next} theme`}
+          className="flex min-h-11 items-center gap-2 rounded-control border border-edge px-3 text-small font-medium hover:bg-inset">
+          <Icon size={16} aria-hidden />
+          <span className="hidden sm:inline">{next}</span>
+        </button>
       </div>
     </header>
   )

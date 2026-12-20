@@ -13,6 +13,13 @@ __pycache__/
 
 backend/powergrid.db
 backend/.env
+backend/.venv/
+.venv/
+graphify-out/
+docs/reports/
+docs/superpowers/
+*.db
+*.sqlite3
 
 frontend/node_modules/
 frontend/dist/

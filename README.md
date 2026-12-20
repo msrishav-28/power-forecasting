@@ -18,34 +18,34 @@ Full-stack internship project workspace for a zero-cost deployment target:
 - `data/`: raw, processed, synthetic, and ingestion-ready assets
 - `models/`: trained local artifacts reused by the backend
 
-This repo no longer preserves any Streamlit app path. The deployed system is a clean monorepo with a static-first dashboard boot flow and an API layer for live predictions, Gemini insights, and optional Qdrant-backed RAG.
+See the [Operator guide](docs/USER-GUIDE.md) for dashboard workflows and the [Developer guide](docs/DEVELOPER-GUIDE.md) for deployment and maintenance.
 
 ## Stack
 
-- Frontend: React 18, Vite, Tailwind CSS, Tremor, Recharts, React-Leaflet
-- Backend: FastAPI, SQLAlchemy, Render Postgres, Gemini, Qdrant
-- ML/runtime: scikit-learn, XGBoost, Prophet, LightGBM, PyTorch
-- Hosting: Vercel free tier + Render free web service + Render Postgres free
+- Frontend: React 18, Vite, Tailwind CSS, Recharts, React-Leaflet
+- Backend: FastAPI, SQLAlchemy, Neon PostgreSQL, Gemini 3.5 Flash, Qdrant
+- ML/runtime: scikit-learn, XGBoost, Prophet, LightGBM, SafeTensors and NumPy for anomaly inference
+- Hosting: Vercel free tier + Render free web service + Neon PostgreSQL
 
 ## Repo layout
 
 ```text
-power/
+power-forecasting/
 ├── frontend/                  # Vite dashboard deployed on Vercel
 │   ├── public/snapshots/      # Split JSON contracts consumed on boot
 │   └── src/
 ├── backend/                   # FastAPI service deployed on Render
 │   ├── app/
+│   ├── alembic/
+│   ├── tests/
 │   ├── ingestion/
 │   └── requirements.txt
 ├── data/
-│   ├── raw/
-│   ├── processed/
-│   │   └── snapshots/
 │   ├── synthetic/
 │   └── ingestion/
 ├── docs/
-├── models/                    # Existing trained artifacts reused in dev
+├── models/                    # Model artifacts and manifest.sha256
+├── train_models_fast.py
 ├── render.yaml                # Render blueprint for the API service
 └── utils/
     ├── export_dashboard_snapshot.py
@@ -53,6 +53,15 @@ power/
 ```
 
 ## How it works
+
+```mermaid
+flowchart LR
+    files["Snapshot boot (frontend/public/snapshots/*.json)"] --> ui["Dashboard"]
+    ui -->|"Live authenticated API"| api["FastAPI"]
+    api --> registry["ModelRegistry (auto / core / full)"]
+    api --> db["Neon PostgreSQL"]
+    api --> ai["Gemini / Qdrant"]
+```
 
 ### 1. Static snapshot boot
 
@@ -63,27 +72,24 @@ The dashboard always starts from split snapshot files:
 - `frontend/public/snapshots/grid.json`
 - `frontend/public/snapshots/corridors.json`
 
-These are generated from the Python data workspace and also copied to:
-
-- `data/processed/snapshots/`
-
-That means the UI still loads even if the Render backend is cold-starting.
+The exporter writes directly to this directory. Charts remain viewable while Render starts.
 
 ### 2. Live API layer
 
-The FastAPI service adds on-demand endpoints for:
+Use **Sign in** for live actions. At startup, `MODEL_PROFILE=auto` selects Core for 768 MB or less or unknown memory, and Full above 768 MB. FastAPI provides:
 
 - RUL prediction
 - anomaly scoring
 - load forecasting
 - outage cause prediction
 - NDVI risk prediction
+- DLL prediction and corridor NDVI forecasting (Full only)
 - Gemini insight generation
 - Qdrant-backed RAG chat
 
 ### 3. Database and cache
 
-Render Postgres stores:
+Neon PostgreSQL stores:
 
 - `assets`
 - `predictions`
@@ -105,9 +111,13 @@ npm run dev
 
 ### Backend
 
+Copy `backend/.env.example` to `backend/.env` and set `OPERATOR_PASSWORD` for local sign-in.
+
 ```bash
 cd backend
 pip install -r requirements.txt
+alembic upgrade head
+python -m app.services.database_seed
 uvicorn app.main:app --reload --port 8000
 ```
 
@@ -130,6 +140,7 @@ npm run sync:data
 ### Frontend
 
 - `VITE_API_BASE_URL=http://localhost:8000`
+- Optional map templates: `VITE_MAP_TILE_DARK_URL`, `VITE_MAP_TILE_LIGHT_URL`
 
 ### Backend
 
@@ -137,7 +148,10 @@ Use `backend/.env.example` as the template.
 
 Key variables:
 
-- `DATABASE_URL`
+- `DATABASE_URL` (pooled), `DATABASE_URL_UNPOOLED` (direct)
+- `AUTH_SECRET_KEY`, `OPERATOR_USERNAME`, `OPERATOR_PASSWORD_HASH`, `AUTH_TOKEN_TTL_HOURS`
+- `MODEL_PROFILE=auto`, optional process variable `MODEL_MEMORY_LIMIT_MB`
+- `GEMINI_DAILY_CALL_CAP=500`, `LLM_CACHE_TTL_HOURS=6`, `RAG_CORPUS_ENABLED=false`
 - `FRONTEND_ORIGINS`
 - `GEMINI_API_KEY`
 - `GEMINI_MODEL`
@@ -145,7 +159,7 @@ Key variables:
 - `QDRANT_URL`
 - `QDRANT_API_KEY`
 - `QDRANT_COLLECTION`
-- `HUGGINGFACE_MODEL_REPO`
+- `HUGGINGFACE_MODEL_REPO`, `HUGGINGFACE_MODEL_REVISION`
 
 ## Deployment
 
@@ -160,15 +174,15 @@ Snapshots used by the dashboard live in `frontend/public/snapshots/` and are bun
 
 ### Render
 
-This repo includes a root `render.yaml` blueprint for the FastAPI service — use it. It provisions the Postgres database, sets `DATABASE_URL` automatically, and pre-declares every env var the backend reads. The `sync: false` keys (e.g. `FRONTEND_ORIGINS`, `GEMINI_API_KEY`) are filled in via the Render dashboard at first deploy.
+The root `render.yaml` provisions the API service. Supply Neon connection strings and the other applicable `sync: false` values in Render.
 
 If you configure it manually:
 
 1. Create a new Web Service
 2. Set Root Directory to `backend`
-3. Build command: `pip install -r requirements.txt && cd .. && python train_models_fast.py`
-4. Start command: `uvicorn app.main:app --host 0.0.0.0 --port $PORT`
-5. Attach a free Render Postgres database and set `DATABASE_URL`
+3. Build command: `pip install -r requirements.txt`
+4. Start command: `alembic upgrade head && python -m app.services.database_seed && uvicorn app.main:app --host 0.0.0.0 --port $PORT`
+5. Set both Neon URLs, a unique `AUTH_SECRET_KEY` of at least 32 bytes, `OPERATOR_PASSWORD_HASH` and `ENVIRONMENT=production`
 6. Set `FRONTEND_ORIGINS` to your Vercel URL (comma-separate to add custom domains)
 
 ### Production environment variables
@@ -176,17 +190,29 @@ If you configure it manually:
 | Variable | Where | Required? | Notes |
 |---|---|---|---|
 | `VITE_API_BASE_URL` | Vercel | Yes | Render service URL, e.g. `https://powergrid-eri-api.onrender.com`. Baked at build time — redeploy after changes. |
-| `DATABASE_URL` | Render | Auto | Injected from the `powergrid-db` blueprint. |
+| `DATABASE_URL` | Render | Yes | Neon pooled runtime URL. |
+| `DATABASE_URL_UNPOOLED` | Render | Yes | Direct Neon URL for Alembic. |
+| `AUTH_SECRET_KEY` | Render | Auto | Generated by the blueprint for JWT signing. |
+| `OPERATOR_PASSWORD_HASH` | Render | Yes | Operator sign-in for the blueprint user `operator`. |
+| `MODEL_PROFILE` | Render | Auto | Defaults to `auto`. Override with `core` or `full`. |
 | `FRONTEND_ORIGINS` | Render | Yes | Comma-separated list of Vercel/custom-domain origins. CORS will reject everything else. |
 | `ENVIRONMENT` | Render | Auto | Set to `production` by the blueprint. |
-| `PYTHON_VERSION` | Render | Auto | Pinned to `3.12.3` by the blueprint. |
-| `GEMINI_API_KEY` | Render | Optional | Required only for live `/api/llm/insight`. Falls back gracefully if blank. |
-| `QDRANT_URL`, `QDRANT_API_KEY` | Render | Optional | Required only for live `/api/chat/rag`. Falls back gracefully if blank. |
-| `HUGGINGFACE_MODEL_REPO` | Render | Optional | Pulls pre-trained artifacts from HF Hub instead of regenerating during build. |
+| `PYTHON_VERSION` | Render | Auto | Pinned to `3.12.14` by the blueprint. |
+| `GEMINI_API_KEY` | Render | Optional | Gemini insights, document ingestion and remote Q&A. |
+| `QDRANT_URL`, `QDRANT_API_KEY` | Render | Optional | Vector ingestion and retrieval. Set `RAG_CORPUS_ENABLED=true` after indexing. |
+| `HUGGINGFACE_MODEL_REPO` | Render | Optional | Fallback for missing local files. Pin `HUGGINGFACE_MODEL_REVISION` to a full commit SHA. |
 
 ## Public API
 
 - `GET /health`
+- `GET /api/capabilities`
+- `POST /api/auth/login`
+
+The following routes require an operator Bearer token.
+
+- `GET /api/auth/me`
+- `POST /api/predict/dll` (Full only)
+- `GET /api/forecast/corridor-ndvi` (Full only)
 - `POST /api/predict/rul`
 - `POST /api/predict/anomaly`
 - `GET /api/forecast/load`
@@ -197,24 +223,24 @@ If you configure it manually:
 
 ## Ingestion
 
-Drop public PDFs into `data/ingestion/`, then run:
+Place the complete set of approved public PDFs into `data/ingestion/`, then run:
 
 ```bash
 py backend/ingestion/ingest_documents.py
 ```
 
-That script chunks the documents, embeds them with Gemini, writes vectors to Qdrant, and mirrors metadata into Postgres.
+That script chunks the documents, embeds them with Gemini, writes vectors to Qdrant, and mirrors chunks and metadata into PostgreSQL. It prunes entries for missing PDFs.
 
 ## Verification
 
-The current repo has been verified with:
+From the repo root, with frontend dependencies installed, run the suites and build.
 
 ```bash
-py utils/export_dashboard_snapshot.py
 cd frontend
+npm test
 npm run lint
 npm run build
-py -m compileall backend
+cd ../backend
+pip install -r requirements-train.txt
+pytest tests -v
 ```
-
-The backend endpoints were also exercised locally through FastAPI `TestClient`, including the fallback no-key paths for `/api/llm/insight` and `/api/chat/rag`.

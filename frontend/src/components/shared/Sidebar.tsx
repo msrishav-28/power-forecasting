@@ -1,5 +1,5 @@
 
-import { Activity, BrainCircuit, Satellite, Waves, Zap } from 'lucide-react'
+import { BrainCircuit, Satellite, Waves, Zap } from 'lucide-react'
 import { NavLink } from 'react-router-dom'
 
 import type { MetaSnapshot } from '../../lib/contracts'
@@ -24,21 +24,18 @@ export function Sidebar({ meta, className = '', onNavigate }: SidebarProps) {
   return (
     <aside
       aria-label="Primary navigation"
-      className={`flex w-full max-w-[290px] flex-col gap-6 rounded-rail border border-slate-200 bg-white p-6 shadow-sm ${className}`}
+      className={`flex w-full lg:w-[272px] flex-col gap-5 self-start rounded-panel border border-edge bg-panel p-4 ${className}`}
     >
-      <div className="rounded-[26px] border border-slate-100 bg-slate-50 p-5">
+      <div>
         <div className="flex items-center gap-3">
-          <div className="grid h-12 w-12 place-items-center rounded-2xl bg-brand text-white shadow-glass">
+          <div className="grid h-10 w-10 place-items-center rounded-control bg-accent text-accentInk">
             <Waves className="h-6 w-6" />
           </div>
           <div>
             <p className="font-mono text-eyebrow uppercase text-muted">POWERGRID</p>
-            <h1 className="text-h3 font-semibold text-ink">ER-I Intelligence</h1>
+            <p className="text-h3 font-semibold text-ink">ER-I Intelligence</p>
           </div>
         </div>
-        <p className="mt-4 text-small leading-6 text-muted">
-          Control-room dashboard for predictive maintenance, grid operations, and corridor risk surveillance.
-        </p>
       </div>
 
       <nav className="space-y-2">
@@ -49,10 +46,10 @@ export function Sidebar({ meta, className = '', onNavigate }: SidebarProps) {
             end={end}
             onClick={onNavigate}
             className={({ isActive }) =>
-              `flex items-center justify-between rounded-2xl px-4 py-3 transition ${
+              `group relative flex min-h-11 items-center rounded-control border px-3 text-small font-medium transition-colors ${
                 isActive
-                  ? 'bg-ink text-white shadow-sm'
-                  : 'bg-slate-50 text-ink hover:bg-slate-100'
+                  ? 'border-edgeStrong bg-inset text-ink'
+                  : 'border-transparent text-inkSecondary hover:bg-inset'
               }`
             }
           >
@@ -60,12 +57,12 @@ export function Sidebar({ meta, className = '', onNavigate }: SidebarProps) {
               <Icon className="h-5 w-5" aria-hidden />
               {label}
             </span>
-            <Activity className="h-4 w-4 opacity-70" aria-hidden />
+            <span aria-hidden className="absolute inset-y-2 left-0 hidden w-[3px] rounded-pill bg-accent group-aria-[current=page]:block" />
           </NavLink>
         ))}
       </nav>
 
-      <div className="rounded-card border border-slate-100 bg-slate-50 p-5">
+      <div className="rounded-card border border-edge bg-inset p-3 tabular-nums">
         <p className="font-mono text-eyebrow uppercase text-muted">Situation Board</p>
         <div className="mt-4 space-y-3 text-small text-ink">
           <div className="flex items-center justify-between">
@@ -74,11 +71,11 @@ export function Sidebar({ meta, className = '', onNavigate }: SidebarProps) {
           </div>
           <div className="flex items-center justify-between">
             <span>Critical Assets</span>
-            <strong>{meta.overview.criticalAssets}</strong>
+            <strong className="text-statusCrit">{meta.overview.criticalAssets}</strong>
           </div>
           <div className="flex items-center justify-between">
             <span>High-Risk Corridors</span>
-            <strong>{meta.overview.highRiskCorridors}</strong>
+            <strong className="text-statusWarn">{meta.overview.highRiskCorridors}</strong>
           </div>
         </div>
       </div>

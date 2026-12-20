@@ -137,7 +137,8 @@ export interface CorridorAlert {
 export interface InsightResponse {
   text: string
   cached: boolean
-  expires_at: string
+  expires_at: string | null
+  degraded?: boolean
 }
 
 export interface RulPredictionResponse {
@@ -188,10 +189,46 @@ export interface NdviRiskResponse {
 
 export interface RagResponse {
   answer: string
+  corpus_loaded?: boolean
   citations: {
     title: string
     source?: string | null
     page?: number | null
     chunk?: number | null
   }[]
+}
+
+export interface CapabilitiesResponse {
+  active_profile: 'core' | 'full'
+  requested_profile: string
+  memory_limit_mb: number | null
+  detection_source: string
+  rag_corpus_enabled: boolean
+  auth_required: boolean
+  models: Record<string, {
+    loaded: boolean
+    tier: 'core' | 'full'
+    reason: string | null
+    endpoint: string | null
+  }>
+}
+
+export interface DllPredictionResponse {
+  dll_utilization_pct: number
+  severity: string
+  timestamp: string
+}
+
+export interface CorridorNdviForecastResponse {
+  segment_id: string
+  horizon_months: number
+  forecast: { month: string; ndvi: number }[]
+  timestamp: string
+}
+
+export interface TokenResponse {
+  access_token: string
+  token_type: string
+  expires_at: string
+  username: string
 }

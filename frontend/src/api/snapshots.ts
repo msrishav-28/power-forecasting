@@ -1,9 +1,9 @@
 import type { AssetSnapshot, CorridorsSnapshot, GridSnapshot, MetaSnapshot } from '../lib/contracts'
 
 async function readSnapshot<T>(path: string): Promise<T> {
-  const response = await fetch(path, { cache: 'no-store' })
+  const response = await fetch(path, { cache: 'default' })
   if (!response.ok) {
-    throw new Error(`Unable to load snapshot: ${path}`)
+    throw new Error(`Unable to load snapshot (${response.status}): ${path}`)
   }
   return (await response.json()) as T
 }

@@ -1,5 +1,3 @@
-import { Badge, Card, Metric, Text } from '@tremor/react'
-
 interface KpiCardProps {
   label: string
   value: string
@@ -7,28 +5,23 @@ interface KpiCardProps {
   tone?: 'default' | 'signal' | 'stable'
 }
 
-/**
- * KpiCard — premium tactile KPI tile. Glass surface, subtle top-sheen overlay,
- * gentle lift on hover. Metric uses the bespoke `text-metric` token for a
- * tighter, more scannable display.
- */
 export function KpiCard({ label, value, delta, tone = 'default' }: KpiCardProps) {
   const badgeClass =
     tone === 'signal'
-      ? 'bg-orange-100 text-orange-700'
+      ? 'bg-statusWarnBg text-statusWarn'
       : tone === 'stable'
-        ? 'bg-emerald-100 text-emerald-700'
-        : 'bg-slate-100 text-slate-700'
+        ? 'bg-statusOkBg text-statusOk'
+        : 'bg-inset text-inkSecondary'
 
   return (
-    <Card className="group relative overflow-hidden rounded-card border border-slate-200 bg-white p-pane shadow-sm transition hover:border-slate-300">
-      <div className="relative">
-        <Text className="font-mono text-eyebrow uppercase text-muted">{label}</Text>
-        <Metric className="mt-3 text-metric text-ink">{value}</Metric>
-        {delta ? (
-          <Badge className={`mt-4 border-0 rounded-pill px-3 py-1 text-eyebrow font-medium ${badgeClass}`}>{delta}</Badge>
-        ) : null}
-      </div>
-    </Card>
+    <article className="min-w-0 rounded-card border border-edge bg-panel p-4">
+      <p className="font-mono text-eyebrow uppercase text-muted">{label}</p>
+      <p className="mt-3 break-words text-metric font-semibold tabular-nums text-ink">{value}</p>
+      {delta && (
+        <span className={`mt-3 inline-block rounded-pill px-3 py-1 font-mono text-eyebrow tabular-nums ${badgeClass}`}>
+          {delta}
+        </span>
+      )}
+    </article>
   )
 }

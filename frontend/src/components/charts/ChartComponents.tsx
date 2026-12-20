@@ -1,10 +1,5 @@
 import { areaGradientIds, chartPalette } from './ChartTheme'
 
-/**
- * <ChartGradients /> — drop once near the top of a chart's <ResponsiveContainer>
- * tree (e.g. inside <ComposedChart>/<AreaChart>) to make gradient fill ids
- * available for Area/Bar fills.
- */
 export function ChartGradients() {
   return (
     <defs>
@@ -39,23 +34,17 @@ interface GlassTooltipProps {
   active?: boolean
   payload?: TooltipPayloadEntry[]
   label?: string | number
-  /** Optional unit suffix appended to values (e.g. " MW", " %"). */
   unit?: string
-  /** Optional label override formatter. */
   labelFormatter?: (label: unknown) => string
 }
 
-/**
- * GlassTooltip — drop-in replacement for Recharts default tooltip.
- * Frosted surface, brand-tinted accents, formatted number values.
- */
 export function GlassTooltip({ active, payload, label, unit = '', labelFormatter }: GlassTooltipProps) {
   if (!active || !payload || payload.length === 0) return null
 
   const renderedLabel = labelFormatter ? labelFormatter(label) : (label ?? '')
 
   return (
-    <div className="rounded-card border border-slate-200 bg-white px-3 py-2 text-small text-ink shadow-sm">
+    <div className="rounded-card border border-edge bg-panel px-3 py-2 text-small tabular-nums text-ink">
       {renderedLabel !== '' && (
         <p className="mb-1 font-mono text-eyebrow uppercase text-muted">{String(renderedLabel)}</p>
       )}
@@ -69,7 +58,7 @@ export function GlassTooltip({ active, payload, label, unit = '', labelFormatter
             <li key={`${String(item.dataKey ?? idx)}-${idx}`} className="flex items-center gap-2">
               <span
                 aria-hidden
-                className="h-2 w-2 rounded-full"
+                className="h-2 w-2 rounded-pill"
                 style={{ background: item.color ?? chartPalette.primary }}
               />
               <span className="text-muted">{item.name ?? String(item.dataKey ?? '')}</span>

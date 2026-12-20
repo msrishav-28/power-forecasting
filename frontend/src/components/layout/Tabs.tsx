@@ -6,6 +6,7 @@ import {
   useMemo,
   useRef,
   useState,
+  useSyncExternalStore,
   type KeyboardEvent,
   type PropsWithChildren,
   type ReactNode,
@@ -15,7 +16,7 @@ interface TabsContextValue {
   activeId: string
   setActiveId: (id: string) => void
   registerTab: (id: string, ref: HTMLButtonElement | null) => void
-  focusAdjacent: (currentId: string, direction: 1 | -1) => void
+  focusAdjacent: (currentId: string, direction: 1 | -1 | 'Home' | 'End') => void
   groupId: string
 }
 
@@ -51,14 +52,15 @@ export function Tabs({ defaultValue, className = '', children, onChange }: TabsP
     else tabRefs.current.delete(id)
   }, [])
 
-  const focusAdjacent = useCallback((currentId: string, direction: 1 | -1) => {
+  const focusAdjacent = useCallback((currentId: string, direction: 1 | -1 | 'Home' | 'End') => {
     const ids = Array.from(tabRefs.current.keys())
     const idx = ids.indexOf(currentId)
     if (idx === -1) return
-    const next = (idx + direction + ids.length) % ids.length
+    const next = direction === 'Home' ? 0 : direction === 'End' ? ids.length - 1 : (idx + direction + ids.length) % ids.length
     const target = tabRefs.current.get(ids[next])
     target?.focus()
-  }, [])
+    setActiveId(ids[next])
+  }, [setActiveId])
 
   const value = useMemo(
     () => ({ activeId, setActiveId, registerTab, focusAdjacent, groupId }),
@@ -82,7 +84,7 @@ export function TabsList({ children, className = '', ariaLabel }: TabsListProps)
     <div
       role="tablist"
       aria-label={ariaLabel}
-      className={`inline-flex items-center gap-1 rounded-pill border border-glassEdge bg-panel/70 p-1 backdrop-blur-glass shadow-glass ${className}`}
+      className={`inline-flex max-w-full items-center gap-1 rounded-panel border border-edge bg-inset p-1 ${className}`}
     >
       {children}
     </div>
@@ -106,12 +108,9 @@ export function Tab({ value, icon, children, className = '' }: TabProps) {
     } else if (event.key === 'ArrowLeft') {
       event.preventDefault()
       focusAdjacent(value, -1)
-    } else if (event.key === 'Home') {
+    } else if (event.key === 'Home' || event.key === 'End') {
       event.preventDefault()
-      focusAdjacent(value, -1)
-    } else if (event.key === 'End') {
-      event.preventDefault()
-      focusAdjacent(value, 1)
+      focusAdjacent(value, event.key)
     }
   }
 
@@ -126,8 +125,8 @@ export function Tab({ value, icon, children, className = '' }: TabProps) {
       tabIndex={isActive ? 0 : -1}
       onClick={() => setActiveId(value)}
       onKeyDown={handleKeyDown}
-      className={`inline-flex items-center gap-2 rounded-pill px-4 py-2 text-small font-medium transition ${
-        isActive ? 'bg-brand text-white shadow-glass' : 'text-muted hover:text-ink'
+      className={`inline-flex min-h-11 items-center gap-1 rounded-control px-2 text-small font-medium transition-colors ${
+        isActive ? 'bg-panel text-accent' : 'text-muted hover:text-ink'
       } ${className}`}
     >
       {icon}
@@ -136,20 +135,33 @@ export function Tab({ value, icon, children, className = '' }: TabProps) {
   )
 }
 
+const wide = '(min-width: 1280px)'
+
+function subscribeWide(update: () => void) {
+  if (!window.matchMedia) return () => {}
+  const query = window.matchMedia(wide)
+  query.addEventListener('change', update)
+  return () => query.removeEventListener('change', update)
+}
+
 interface TabPanelProps extends PropsWithChildren {
+  stackOnDesktop?: boolean
   value: string
   className?: string
 }
 
-export function TabPanel({ value, children, className = '' }: TabPanelProps) {
+export function TabPanel({ value, children, stackOnDesktop, className = '' }: TabPanelProps) {
   const { activeId, groupId } = useTabsContext()
-  if (activeId !== value) return null
+  const desktop = useSyncExternalStore(subscribeWide, () => window.matchMedia?.(wide).matches ?? false, () => false)
+  const stacked = stackOnDesktop && desktop
   return (
     <div
-      role="tabpanel"
+      role={stacked ? undefined : "tabpanel"}
       id={`${groupId}-panel-${value}`}
-      aria-labelledby={`${groupId}-tab-${value}`}
-      className={`animate-cross-fade ${className}`}
+      aria-labelledby={stacked ? undefined : `${groupId}-tab-${value}`}
+      hidden={!stacked && activeId !== value}
+      tabIndex={stacked ? undefined : 0}
+      className={className}
     >
       {children}
     </div>

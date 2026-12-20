@@ -1,147 +1,234 @@
-import { ArrowUpRight } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
-
-import { GlassTooltip } from '../components/charts/ChartComponents'
-import { chartAxis } from '../components/charts/ChartTheme'
-import { BentoCell } from '../components/layout/BentoCell'
-import { BentoGrid } from '../components/layout/BentoGrid'
+import { ChartGradients, GlassTooltip } from '../components/charts/ChartComponents'
+import { areaGradientIds, chartAxis, chartGrid, chartPalette } from '../components/charts/ChartTheme'
 import { PageHeader } from '../components/layout/PageHeader'
+import { Skeleton } from '../components/layout/Skeleton'
 import { KpiCard } from '../components/shared/KpiCard'
 import { SectionCard } from '../components/shared/SectionCard'
-import { useCorridorsSnapshot, useGridSnapshot, useMetaSnapshot } from '../hooks/use-snapshots'
+import { useDashboardFilters } from '../hooks/use-dashboard-filters'
+import {
+  useAssetsSnapshot,
+  useMetaSnapshot,
+  useCorridorsSnapshot,
+  useGridSnapshot,
+} from '../hooks/use-snapshots'
 import { formatNumber, riskTone } from '../lib/format'
 
-
+const button = 'min-h-11 rounded-control bg-accent px-4 font-semibold text-accentInk hover:bg-accentHover'
+export function SnapshotError({ retry }: { retry: () => void }) {
+  return (
+    <section role="alert" className="space-y-3 rounded-card border border-edge bg-statusCritBg p-4">
+      <p>Unable to load dashboard data.</p>
+      <button type="button" className={button} onClick={retry}>
+        Retry
+      </button>
+    </section>
+  )
+}
+export function EmptyState({ reset }: { reset: () => void }) {
+  return (
+    <section className="space-y-3 rounded-card border border-edge bg-panel p-4">
+      <p role="status">No records match the selected filters.</p>
+      <button type="button" className={button} onClick={reset}>
+        Reset filters
+      </button>
+    </section>
+  )
+}
 
 export function OverviewPage() {
+  const { filters, resetFilters, defaultRange } = useDashboardFilters()
   const metaQuery = useMetaSnapshot()
+  const fleetQuery = useAssetsSnapshot()
   const gridQuery = useGridSnapshot()
   const corridorsQuery = useCorridorsSnapshot()
-
-  if (!metaQuery.data) return null
-
-  const meta = metaQuery.data
-  const grid = gridQuery.data
-  const corridors = corridorsQuery.data
-
-  const loadPreview = grid
-    ? [...grid.loadHistory.slice(-14), ...grid.loadForecast.slice(0, 5)]
-    : []
-
-  const combinedAlerts = [
-    ...(grid?.outageFeed.slice(0, 3) ?? []).map((item) => ({
-      kind: 'Grid' as const,
-      id: item.lineId,
-      label: `${item.lineId} · ${item.state}`,
-      detail: `${item.rootCause} · ${item.durationHours}h`,
-      severity: item.confidence > 0.8 ? 'critical' : 'warning',
-      timestamp: item.timestamp,
-    })),
-    ...(corridors?.alerts.slice(0, 3) ?? []).map((alert) => ({
-      kind: 'Corridor' as const,
-      id: alert.segmentId,
-      label: `${alert.segmentId} · ${alert.states}`,
-      detail: alert.recommendedAction,
-      severity: alert.riskLabel,
-      timestamp: meta.generatedAt,
-    })),
-  ]
-
-  return (
-    <div className="space-y-gutter">
-      <PageHeader
-        eyebrow="Mission Overview"
-        title={meta.app.title}
-        subtitle="Snapshot-first dashboard with live API for predictions and AI insights. Navigate via the sidebar."
-        lastUpdated={meta.generatedAt}
+  const queries = [metaQuery, fleetQuery, gridQuery, corridorsQuery]
+  if (queries.some((q) => q.isError))
+    return (
+      <SnapshotError
+        retry={() =>
+          queries.forEach((q) => {
+            if (q.isError) void q.refetch()
+          })
+        }
       />
-
-      {/* Cross-domain KPIs (Promoted to Top) */}
-      <BentoGrid columns={{ base: 1, sm: 2, lg: 4 }}>
+    )
+  const { data: meta } = metaQuery
+  const { data: grid } = gridQuery
+  const { data: fleet } = fleetQuery
+  const { data: corridors } = corridorsQuery
+  if (!meta || !grid || !fleet || !corridors) return <Skeleton variant="page" />
+  const { states, voltageLevel, startDate, endDate } = filters
+  const matches = (state: string, kv: number) =>
+    states.some((s) => state.split('-').includes(s)) && (voltageLevel === 'All' || voltageLevel === kv)
+  const inRange = (date: string) =>
+    (!startDate || date.slice(0, 10) >= startDate) && (!endDate || date.slice(0, 10) <= endDate)
+  const inMonth = (date: string) =>
+    (!startDate || date.slice(0, 7) >= startDate.slice(0, 7)) &&
+    (!endDate || date.slice(0, 7) <= endDate.slice(0, 7))
+  const assets = fleet.assets.filter(
+    (a) => matches(a.state, a.voltageKv) && a.history.some((h) => inRange(h.date)),
+  )
+  const segments = corridors.segments.filter(
+    (s) => matches(s.states, s.voltageKv) && s.history.some((h) => inMonth(h.month)),
+  )
+  const alerts = corridors.alerts.filter((a) =>
+    segments.some((s) => s.segmentId === a.segmentId && inMonth(s.history[s.history.length - 1].month)),
+  )
+  const outages = grid.outageFeed.filter((o) => matches(o.state, o.voltageKv) && inRange(o.timestamp))
+  const regional = states.length === meta.filters.states.length && voltageLevel === 'All'
+  const actuals = regional ? grid.loadHistory.filter((p) => inRange(p.date)) : []
+  const forecast = regional
+    ? grid.loadForecast.filter(
+        (p) =>
+          (!startDate || p.date.slice(0, 10) >= startDate) &&
+          (!endDate || endDate >= defaultRange.end || inRange(p.date)),
+      )
+    : []
+  const daily = new Map<string, number[]>()
+  for (const asset of assets)
+    for (const point of asset.history) {
+      if (!inRange(point.date)) continue
+      const values = daily.get(point.date) ?? []
+      values.push(point.value)
+      daily.set(point.date, values)
+    }
+  const health = [...daily]
+    .sort()
+    .map(([date, values]) => ({ date, health: values.reduce((sum, v) => sum + v, 0) / values.length }))
+  const showDemand = actuals.length + forecast.length > 0
+  const series = showDemand ? [...actuals, ...forecast] : health
+  if (!series.length && !segments.length && !outages.length)
+    return <EmptyState reset={() => resetFilters(meta)} />
+  const feed = [
+    ...outages.map((o) => ({
+      id: o.lineId,
+      detail: o.rootCause + ' · ' + o.state + ' · ' + o.timestamp.slice(0, 10),
+      risk: o.rootCause,
+    })),
+    ...alerts.map((a) => ({ id: a.segmentId, detail: a.recommendedAction, risk: a.riskLabel })),
+  ]
+  const latest = actuals.at(-1)
+  return (
+    <div className="space-y-4 text-small tabular-nums">
+      <PageHeader eyebrow="Eastern Region I" title="Operations overview" lastUpdated={meta.generatedAt} />
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <KpiCard
-          label="Current Demand"
-          value={grid ? `${formatNumber(grid.currentDemandMw)} MW` : '—'}
-          delta={grid ? `${grid.demandDeltaMw} MW vs last interval` : undefined}
-          tone="signal"
+          label={latest ? 'Latest demand' : 'Mean health'}
+          value={
+            latest
+              ? formatNumber(latest.actualMw, ' MW')
+              : health.length
+                ? formatNumber(health[health.length - 1].health, ' / 100')
+                : 'Unavailable'
+          }
         />
         <KpiCard
-          label="Grid Frequency"
-          value={grid ? `${grid.gridFrequencyHz.toFixed(2)} Hz` : '—'}
-          delta="ER-I live average"
-          tone="stable"
+          label="Fleet"
+          value={String(assets.length)}
+          delta={assets.filter((a) => a.status === 'critical').length + ' critical now'}
         />
+        <KpiCard label="Outage events" value={String(outages.length)} delta="Filtered feed" />
         <KpiCard
-          label="Active Outages"
-          value={grid ? String(grid.outagesToday) : '—'}
-          delta="Today"
+          label="Corridor alerts"
+          value={String(alerts.length)}
+          delta={segments.length + ' segments'}
+          tone={alerts.length ? 'signal' : 'stable'}
         />
-        <KpiCard
-          label="Corridor Alerts"
-          value={corridors ? String(corridors.alerts.length) : '—'}
-          delta="High + critical risk"
-          tone={corridors && corridors.alerts.length > 5 ? 'signal' : 'stable'}
-        />
-      </BentoGrid>
-
-      {/* Load forecast preview + recent alerts */}
-      <BentoGrid columns={{ base: 1, xl: 5 }}>
-        <BentoCell colSpan={{ base: 1, xl: 3 }}>
-          <SectionCard
-            title="Load forecast preview"
-            eyebrow="ER-I · next two weeks"
-            action={
-              <Link
-                to="/dashboard/grid"
-                className="inline-flex items-center gap-1 rounded-pill border border-slate-200 bg-white px-3 py-1.5 text-small font-medium text-ink hover:bg-slate-50 transition"
+      </div>
+      <div className="grid gap-4 xl:grid-cols-2">
+        <SectionCard
+          title={showDemand ? 'Regional demand · MW' : 'Mean fleet health'}
+          eyebrow={showDemand ? 'Actuals / dashed forecast' : 'Daily observations'}
+          action={
+            <Link className="inline-flex min-h-11 items-center text-accent" to="/dashboard/grid">
+              Grid operations ↗
+            </Link>
+          }
+        >
+          {series.length ? (
+            <ResponsiveContainer width="100%" height={280}>
+              <AreaChart data={[...series]}>
+                <ChartGradients />
+                <CartesianGrid {...chartGrid} />
+                <XAxis {...chartAxis} dataKey="date" tickFormatter={(v) => String(v).slice(5, 10)} />
+                <YAxis {...chartAxis} />
+                <Tooltip content={<GlassTooltip unit={showDemand ? ' MW' : ''} />} />
+                <Area
+                  dataKey={showDemand ? 'actualMw' : 'health'}
+                  name={showDemand ? 'Actuals' : 'Health'}
+                  dot={series.length === 1}
+                  stroke={chartPalette.primary}
+                  fill={`url(#${areaGradientIds.primary})`}
+                />
+                {showDemand && (
+                  <Area
+                    dataKey="forecastMw"
+                    name="Forecast"
+                    strokeDasharray="6 4"
+                    dot
+                    stroke={chartPalette.warn}
+                    fill={`url(#${areaGradientIds.warn})`}
+                  />
+                )}
+              </AreaChart>
+            </ResponsiveContainer>
+          ) : (
+            <p>No readings in range.</p>
+          )}
+        </SectionCard>
+        <SectionCard title="Recent alerts" eyebrow="Outages and corridor risk">
+          {!feed.length && <p>No alerts in range.</p>}
+          <ul className="max-h-72 space-y-2 overflow-auto">
+            {feed.map((a, i) => (
+              <li
+                key={a.id + i}
+                className="flex flex-wrap items-center justify-between gap-2 rounded-control bg-inset p-3"
               >
-                Open Grid <ArrowUpRight className="h-4 w-4" aria-hidden />
+                <span>
+                  <strong>{a.id}</strong> · {a.detail}
+                </span>
+                <span className={`rounded-pill px-2 py-1 ${riskTone(a.risk)}`}>{a.risk}</span>
+              </li>
+            ))}
+          </ul>
+        </SectionCard>
+        {[
+          {
+            title: 'Fleet snapshot',
+            path: 'assets',
+            rows: assets.map((a) => a.assetId + ' · ' + a.state + ' · ' + a.voltageKv + ' kV · ' + a.status),
+          },
+          {
+            title: 'Corridor snapshot',
+            path: 'corridors',
+            rows: segments.map(
+              (s) => s.segmentId + ' · ' + s.states + ' · ' + s.voltageKv + ' kV · ' + s.riskLabel,
+            ),
+          },
+        ].map((group) => (
+          <SectionCard
+            key={group.path}
+            title={group.title}
+            eyebrow="Current risk · coverage in range"
+            action={
+              <Link className="inline-flex min-h-11 items-center text-accent" to={'/dashboard/' + group.path}>
+                Inspect {group.path} ↗
               </Link>
             }
           >
-            <div className="h-[280px]">
-              <ResponsiveContainer width="100%" height="100%">
-                <AreaChart data={loadPreview}>
-                  <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e2e8f0" />
-                  <XAxis dataKey="date" {...chartAxis} />
-                  <YAxis {...chartAxis} />
-                  <Tooltip content={<GlassTooltip unit=" MW" />} />
-                  <Area type="monotone" dataKey="actualMw" stroke="#0f766e" fill="#0f766e" fillOpacity={0.1} />
-                  <Area type="monotone" dataKey="forecastMw" stroke="#ef4444" fill="#ef4444" fillOpacity={0.1} />
-                </AreaChart>
-              </ResponsiveContainer>
-            </div>
+            {!group.rows.length && <p>No matching records.</p>}
+            <ul className="max-h-52 overflow-auto">
+              {group.rows.map((row) => (
+                <li key={row} className="border-b border-edge py-3">
+                  {row}
+                </li>
+              ))}
+            </ul>
           </SectionCard>
-        </BentoCell>
-
-        <BentoCell colSpan={{ base: 1, xl: 2 }}>
-          <SectionCard title="Recent alerts" eyebrow="Cross-domain feed">
-            {combinedAlerts.length === 0 ? (
-              <p className="text-small text-muted">No alerts in the current snapshot.</p>
-            ) : (
-              <ul className="space-y-3">
-                {combinedAlerts.map((alert) => (
-                  <li
-                    key={`${alert.kind}-${alert.id}-${alert.timestamp}`}
-                    className="rounded-card border border-slate-100 bg-slate-50 p-4"
-                  >
-                    <div className="flex items-start justify-between gap-3">
-                      <div className="min-w-0">
-                        <p className="font-mono text-eyebrow uppercase text-muted">{alert.kind}</p>
-                        <p className="mt-1 truncate font-semibold text-ink">{alert.label}</p>
-                        <p className="mt-1 truncate text-small text-muted">{alert.detail}</p>
-                      </div>
-                      <span className={`shrink-0 rounded-pill px-3 py-1 text-eyebrow font-medium ${riskTone(alert.severity)}`}>
-                        {alert.severity}
-                      </span>
-                    </div>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </SectionCard>
-        </BentoCell>
-      </BentoGrid>
+        ))}
+      </div>
     </div>
   )
 }

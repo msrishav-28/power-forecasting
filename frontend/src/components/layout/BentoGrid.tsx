@@ -56,9 +56,9 @@ const breakpointColClass: Record<Exclude<Breakpoint, 'base'>, Record<ColCount, s
     9: '2xl:grid-cols-9', 10: '2xl:grid-cols-10', 11: '2xl:grid-cols-11', 12: '2xl:grid-cols-12',
   },
   '3xl': {
-    1: '3xl:grid-cols-1', 2: '3xl:grid-cols-2', 3: '3xl:grid-cols-3', 4: '3xl:grid-cols-4',
-    5: '3xl:grid-cols-5', 6: '3xl:grid-cols-6', 7: '3xl:grid-cols-7', 8: '3xl:grid-cols-8',
-    9: '3xl:grid-cols-9', 10: '3xl:grid-cols-10', 11: '3xl:grid-cols-11', 12: '3xl:grid-cols-12',
+    1: 'min-[1920px]:grid-cols-1', 2: 'min-[1920px]:grid-cols-2', 3: 'min-[1920px]:grid-cols-3', 4: 'min-[1920px]:grid-cols-4',
+    5: 'min-[1920px]:grid-cols-5', 6: 'min-[1920px]:grid-cols-6', 7: 'min-[1920px]:grid-cols-7', 8: 'min-[1920px]:grid-cols-8',
+    9: 'min-[1920px]:grid-cols-9', 10: 'min-[1920px]:grid-cols-10', 11: 'min-[1920px]:grid-cols-11', 12: 'min-[1920px]:grid-cols-12',
   },
 }
 
@@ -79,8 +79,8 @@ export function BentoGrid({
   children,
 }: BentoGridProps) {
   const gapClass =
-    gap === 'gutter-lg' ? 'gap-gutter-lg' : gap === 'tight' ? 'gap-4' : 'gap-gutter xl:gap-gutter-lg'
+    gap === 'gutter-lg' ? 'gap-gutter-lg' : gap === 'tight' ? 'gap-3' : 'gap-gutter'
   const colClass = columnsToClassNames(columns)
 
-  return <div className={`grid ${gapClass} ${colClass} ${className}`}>{children}</div>
+  return <div className={`grid min-w-0 ${gapClass} ${colClass} ${className}`}>{children}</div>
 }

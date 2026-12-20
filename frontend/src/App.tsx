@@ -1,6 +1,10 @@
 import { lazy, Suspense } from 'react'
 import { Navigate, Route, Routes } from 'react-router-dom'
 
+import { AuthProvider } from './context/auth-context'
+import { AuthDialog } from './components/shared/AuthDialog'
+import { ErrorBoundary } from './components/shared/ErrorBoundary'
+import { NotFoundPage } from './pages/NotFoundPage'
 import { Skeleton } from './components/layout/Skeleton'
 
 const DashboardLayout = lazy(() =>
@@ -15,23 +19,29 @@ const CorridorsPage = lazy(() =>
 
 function App() {
   return (
-    <Suspense
-      fallback={
-        <div className="mx-auto max-w-content px-4 py-gutter sm:px-6 lg:px-8">
-          <Skeleton variant="page" />
-        </div>
-      }
-    >
-      <Routes>
-        <Route path="/" element={<Navigate to="/dashboard" replace />} />
-        <Route path="/dashboard" element={<DashboardLayout />}>
-          <Route index element={<OverviewPage />} />
-          <Route path="assets" element={<AssetsPage />} />
-          <Route path="grid" element={<GridPage />} />
-          <Route path="corridors" element={<CorridorsPage />} />
-        </Route>
-      </Routes>
-    </Suspense>
+    <ErrorBoundary>
+      <AuthProvider>
+        <AuthDialog />
+        <Suspense
+          fallback={
+            <div className="mx-auto max-w-content px-4 py-gutter sm:px-6 lg:px-8">
+              <Skeleton variant="page" />
+            </div>
+          }
+        >
+          <Routes>
+            <Route path="/" element={<Navigate to="/dashboard" replace />} />
+            <Route path="/dashboard" element={<DashboardLayout />}>
+              <Route index element={<OverviewPage />} />
+              <Route path="assets" element={<AssetsPage />} />
+              <Route path="grid" element={<GridPage />} />
+              <Route path="corridors" element={<CorridorsPage />} />
+            </Route>
+            <Route path="*" element={<NotFoundPage />} />
+          </Routes>
+        </Suspense>
+      </AuthProvider>
+    </ErrorBoundary>
   )
 }
 
