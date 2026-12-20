@@ -9,7 +9,7 @@ import pdfplumber
 from google import genai
 from google.genai import types
 from qdrant_client import QdrantClient
-from qdrant_client.http.models import Distance, PointIdsList, PointStruct, VectorParams
+from qdrant_client.http.models import Distance, PayloadSchemaType, PointIdsList, PointStruct, VectorParams
 from sqlalchemy import select
 
 BACKEND_ROOT = Path(__file__).resolve().parents[1]
@@ -30,12 +30,24 @@ def chunk_text(text: str, chunk_size: int = 1400, overlap: int = 180) -> Iterabl
 
 
 def ensure_collection(client: QdrantClient, name: str) -> None:
-    if client.collection_exists(name):
-        return
-    client.create_collection(
-        collection_name=name,
-        vectors_config=VectorParams(size=768, distance=Distance.COSINE),
-    )
+    if not client.collection_exists(name):
+        client.create_collection(
+            collection_name=name,
+            vectors_config=VectorParams(size=768, distance=Distance.COSINE),
+        )
+    # Qdrant Cloud free-tier collections enforce strict mode and require payload
+    # indexes for filtered searches and metadata cleanup.
+    for field_name, field_schema in (
+        ("source_path", PayloadSchemaType.KEYWORD),
+        ("title", PayloadSchemaType.KEYWORD),
+        ("page_number", PayloadSchemaType.INTEGER),
+    ):
+        client.create_payload_index(
+            collection_name=name,
+            field_name=field_name,
+            field_schema=field_schema,
+            wait=True,
+        )
 
 
 def main() -> None:
